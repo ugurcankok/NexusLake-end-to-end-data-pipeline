@@ -1,6 +1,6 @@
 # NexusLake: Medallion Data Lake with Kafka, Airflow, Databricks and Athena
 
-[![CI](https://github.com/ugurcankok/end-to-end-data-pipeline-nexus/actions/workflows/ci.yml/badge.svg)](https://github.com/ugurcankok/end-to-end-data-pipeline-nexus/actions/workflows/ci.yml)
+[![CI](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml)
 
 ![Architecture](architecture_diagram.jpg)
 
@@ -137,15 +137,20 @@ GitHub Actions runs the same suite on every push to `main` and every pull reques
 
 ## Baseline metrics (NL-0)
 
-Measured on the running pipeline before the next roadmap phases, to compare later changes against.
+Measured on 2026-12-14 on a fresh Databricks Free Edition workspace, to compare later phases against.
+**Small-data run:** only 23 messages (15 unique transactions) went through the pipeline, so the times below
+are mostly fixed overhead (serverless start-up, job submission), not processing cost. Re-measure on a full day of data.
 
-| Metric | Value | How it was measured |
-|--------|-------|---------------------|
-| Records processed per day | _to be measured_ | `SELECT count(*)` on Silver for one day |
-| Bronze → Gold end-to-end time | _to be measured_ | sum of the three task durations in the Airflow run |
-| Quarantine rate | _to be measured_ | quarantine rows / (Silver + quarantine rows) |
-| Duplicates removed by Silver | _to be measured_ | distinct `transaction_id` in Bronze vs. Silver rows |
-| Typical Athena query | _to be measured_ | run time and data scanned of `SELECT * FROM nexuslake.customer_spending_summary` |
+| Metric | Value (small data) | How it was measured |
+|--------|-------------------|---------------------|
+| Messages / unique transactions | 23 / 15 | landing + Bronze rows vs. Silver rows |
+| End-to-end DAG time | 197 s (≈3.3 min) | `nexuslake_transformation_v1` run duration in Airflow |
+| ├ Landing (Airflow, Kafka → S3) | ≈10 s | task end times in the Airflow log |
+| ├ Bronze / Silver / Gold (Databricks) | ≈62 s / ≈63 s / ≈62 s | same; almost all of it is serverless overhead |
+| Quarantine rate | 0 % (0 / 15) | quarantine rows / (Silver + quarantine rows) |
+| Duplicates removed by Silver | 8 of 23 (35 %) | Bronze rows − Silver rows; the 8 were replayed on purpose to test `MERGE` (Delta history: 15 source rows, 7 inserted) |
+| Records per day | not measured yet | needs the ingestion DAG running for a full day (288 runs × up to 10 records) |
+| Typical Athena query | not measured yet | Glue crawler not set up on the new workspace yet |
 
 ## Decisions
 
