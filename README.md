@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml)
 
-![Architecture](architecture_diagram.jpg)
+![Architecture](architecture_diagram.svg)
 
 ## Overview
 
@@ -159,5 +159,4 @@ Architecture decision records are in [`docs/decisions/`](docs/decisions/).
 ## Known limitations / roadmap
 * Single Kafka broker, no authentication.
 * The landing task is a batch step (runs with the daily DAG), not continuous streaming; files can pile up as small files at higher volume.
-* Duplicates written to Silver before the `MERGE` change (checkpoint `silver_v1`) are not removed automatically.
 * Infrastructure is created by hand (no Terraform yet).
