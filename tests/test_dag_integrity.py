@@ -21,7 +21,7 @@ def test_no_import_errors(dagbag):
 
 def test_transformation_dag_order(dagbag):
     dag = dagbag.get_dag("nexuslake_transformation_v1")
-    assert [t.task_id for t in dag.topological_sort()] == ["run_bronze_ingest", "run_silver_transform", "run_gold_transform"]
+    assert [t.task_id for t in dag.topological_sort()] == ["land_kafka_to_s3", "run_bronze_ingest", "run_silver_transform", "run_gold_transform"]
 
 
 def test_ingestion_dag_schedule(dagbag):

@@ -33,6 +33,16 @@ except ImportError as e:
     logger.error(f"Helpers import error: {e}")
     raise
 
+def merge_batch(batch_df, _batch_id, src_dir=SRC_DIR, target_path=SILVER_PATH):
+    """foreachBatch callback. On serverless (Spark Connect) it runs in a separate Python process that does not
+    have our sys.path, so the import happens here; the defaults carry the values into that process."""
+    import sys
+    if src_dir not in sys.path:
+        sys.path.append(src_dir)
+    from processing.silver_dedup import merge_into_silver
+    merge_into_silver(batch_df, target_path)
+
+
 def run_silver_transformation():
     logger.info("Spark session is starting...")
 
@@ -75,12 +85,13 @@ def run_silver_transformation():
             .withColumn("quarantined_at", current_timestamp())
 
         logger.info(f"Writing to the Silver layer begins (Delta). Target: {safe(SILVER_PATH)}")
+        # foreachBatch + MERGE instead of a plain append: a replayed or duplicated transaction_id
+        # is not written twice (see processing/silver_dedup.py).
         silver_query = silver_df.writeStream \
-            .format("delta") \
-            .outputMode("append") \
+            .foreachBatch(merge_batch) \
             .option("checkpointLocation", CHECKPOINT_SILVER) \
             .trigger(availableNow=True) \
-            .start(SILVER_PATH)
+            .start()
 
         quarantine_query = quarantine_df.writeStream \
             .format("delta") \

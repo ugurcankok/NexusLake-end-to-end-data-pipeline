@@ -8,4 +8,6 @@ RUN pip install --no-cache-dir \
     "confluent-kafka[avro]" \
     redis \
     fastavro \
+    boto3 \
+    pyarrow \
     apache-airflow-providers-databricks
