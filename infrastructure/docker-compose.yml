@@ -11,6 +11,11 @@ x-airflow-common: &airflow-common
     PYTHONPATH: /opt/airflow/dags
     AIRFLOW_CONN_DATABRICKS_DEFAULT: ${AIRFLOW_CONN_DATABRICKS_DEFAULT:-}
     NEXUS_DATABRICKS_REPO_PATH: ${NEXUS_DATABRICKS_REPO_PATH:-}
+    # S3 access for the Kafka -> S3 landing task
+    AWS_ACCESS_KEY: ${AWS_ACCESS_KEY:-}
+    AWS_SECRET_KEY: ${AWS_SECRET_KEY:-}
+    AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-nexuslake}
+    AWS_REGION: ${AWS_REGION:-}
   volumes:
     - ../dags:/opt/airflow/dags
     - ../src:/opt/airflow/dags/src

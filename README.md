@@ -12,16 +12,21 @@ PySpark jobs running on **Databricks serverless compute**, stored as **Delta tab
 queried with **AWS Athena** through the Glue Data Catalog.
 
 The setup is hybrid: Kafka, Redis, Postgres and Airflow run locally in Docker, while Spark runs in the cloud.
-An **ngrok TCP tunnel** exposes the local Kafka broker to Databricks.
+Databricks never connects to the local machine: an Airflow task pushes the Kafka messages to an **S3 landing
+zone** and Bronze reads them from there (Databricks Free Edition serverless only reaches an allow-list of domains).
 
 ## How it works
 
 1. **Ingestion (Airflow DAG `nexuslake_ingestion_v1`, every 5 minutes):** a Python producer generates 10 mock
    transactions, checks each `transaction_id` in Redis, serializes the message with the Avro schema
    (`src/schemas/transaction_schema.avsc`, registered in Schema Registry) and writes it to the Kafka topic `nexus_transactions`.
-2. **Transformation (Airflow DAG `nexuslake_transformation_v1`, daily at 17:00):** three tasks run in order.
-   Airflow submits each one to Databricks with the Jobs API (`DatabricksSubmitRunOperator`).
-   * **Bronze:** reads new messages from Kafka (through ngrok) and appends the raw records to a Delta table (`availableNow` trigger).
+2. **Transformation (Airflow DAG `nexuslake_transformation_v1`, daily at 17:00):** four tasks run in order.
+   * **Landing (in Airflow):** `src/ingestion/landing.py` consumes new Kafka messages and writes them unchanged
+     (key, Avro bytes, partition, offset, timestamp) as Parquet to `s3://<bucket>/landing/transactions/ingest_date=YYYY-MM-DD/`.
+     Kafka offsets are committed only after the upload succeeds.
+
+   The next three run on Databricks; Airflow submits each one with the Jobs API (`DatabricksSubmitRunOperator`).
+   * **Bronze:** picks up new landing files (file stream source, `availableNow` trigger) and appends the raw records to a Delta table.
    * **Silver:** reads Bronze, parses the Avro payload and casts types, then writes a Delta table with an
      insert-only `MERGE` on `transaction_id`, so a replayed or duplicated record is stored once.
    * **Gold:** aggregates Silver into `customer_spending_summary` and `currency_stats` (overwrite, Athena-compatible Delta settings).
@@ -31,15 +36,14 @@ An **ngrok TCP tunnel** exposes the local Kafka broker to Databricks.
 * Kafka producer runs with `enable.idempotence=true` and `acks=all`.
 * Redis keeps an atomic reservation (`SET NX`) per `transaction_id`: confirmed after Kafka acknowledges delivery,
   released on failure so the record can be retried. Reservations expire after 1 hour.
-* Spark uses checkpoints in S3. Kafka data is kept in Docker volumes, so topic offsets stay consistent with the checkpoints.
-  If you ever delete the Kafka volume, also clear the `checkpoints/` folder on S3, otherwise Bronze fails with
-  "offset was changed".
+* Spark uses checkpoints in S3; the Bronze checkpoint tracks landing files, not Kafka offsets, so deleting the
+  Kafka volume does not break Bronze. Kafka offsets are tracked by the consumer group `nexuslake_landing`.
 
 ## Project structure
 
 ```
 dags/                    Airflow DAGs (ingestion, transformation)
-src/ingestion/           Mock data generator and Kafka producer
+src/ingestion/           Mock data generator, Kafka producer, Kafka -> S3 landing
 src/processing/          Bronze, Silver, Gold PySpark jobs (run on Databricks)
 src/schemas/             Avro schema
 src/utils/helpers.py     Paths and secrets (Databricks secrets or environment variables)
@@ -51,7 +55,7 @@ infrastructure/          Dockerfile, docker-compose.yml, .env.example
 ## Technologies
 
 Apache Kafka, Confluent Schema Registry (Avro), Redis, Apache Airflow 2.10, PostgreSQL, Docker Compose,
-Databricks (serverless), PySpark, Delta Lake, AWS S3, AWS Glue (Crawler, Data Catalog), AWS Athena, ngrok.
+Databricks (serverless), PySpark, Delta Lake, AWS S3, AWS Glue (Crawler, Data Catalog), AWS Athena.
 
 ## Getting started
 
@@ -59,7 +63,6 @@ Databricks (serverless), PySpark, Delta Lake, AWS S3, AWS Glue (Crawler, Data Ca
 * Docker and Docker Compose
 * AWS account (S3 bucket, Glue, Athena) and an IAM access key
 * Databricks workspace (the Free Edition works) and a personal access token
-* ngrok account and auth token
 
 ### 1. Configure secrets (never commit them)
 Create a Databricks secret scope and store the credentials there. The jobs read them at runtime.
@@ -78,7 +81,7 @@ put() { printf "$1: "; read -s v; echo; curl -s -X POST "https://$DBX_HOST/api/2
 
 put aws_access_key
 put aws_secret_key
-put kafka_bootstrap_servers      # ngrok address, e.g. 0.tcp.eu.ngrok.io:12345
+put aws_bucket_name              # only if your bucket is not called 'nexuslake'
 ```
 
 ### 2. Upload the project to Databricks
@@ -89,12 +92,11 @@ The jobs expect `src/processing`, `src/utils` and `src/schemas` next to each oth
 ```bash
 cd infrastructure
 cp .env.example .env        # fill in the values
-ngrok tcp 9094              # copy the address into NGROK_KAFKA_ADDRESS and into the Databricks secret
 docker compose up -d --build
 ```
-`.env` values: `AIRFLOW_CONN_DATABRICKS_DEFAULT`, `NEXUS_DATABRICKS_REPO_PATH`, `NGROK_KAFKA_ADDRESS`.
-When ngrok gives you a new address, update `.env`, run `docker compose up -d broker`, and update the
-`kafka_bootstrap_servers` secret.
+`.env` values: `AIRFLOW_CONN_DATABRICKS_DEFAULT` (token with the `all-apis` scope), `NEXUS_DATABRICKS_REPO_PATH`
+(path of the Git folder, e.g. `/Workspace/Users/<you>/<repo>`), and `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`,
+`AWS_BUCKET_NAME`, `AWS_REGION` for the landing task.
 
 ### 4. Run the pipeline
 Open Airflow at http://localhost:8080 (default login `admin` / `pass`, change it through `AIRFLOW_ADMIN_PASSWORD`).
@@ -150,6 +152,7 @@ Measured on the running pipeline before the next roadmap phases, to compare late
 Architecture decision records are in [`docs/decisions/`](docs/decisions/).
 
 ## Known limitations / roadmap
-* Single Kafka broker, no authentication; ngrok address changes on every restart.
+* Single Kafka broker, no authentication.
+* The landing task is a batch step (runs with the daily DAG), not continuous streaming; files can pile up as small files at higher volume.
 * Duplicates written to Silver before the `MERGE` change (checkpoint `silver_v1`) are not removed automatically.
 * Infrastructure is created by hand (no Terraform yet).

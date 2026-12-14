@@ -25,15 +25,13 @@ AWS_ACCESS_KEY = _get_secret("aws_access_key", "AWS_ACCESS_KEY")
 AWS_SECRET_KEY = _get_secret("aws_secret_key", "AWS_SECRET_KEY")
 AWS_BUCKET_NAME = _get_secret("aws_bucket_name", "AWS_BUCKET_NAME", default="nexuslake")
 
-# Kafka Configuration 
-KAFKA_BOOTSTRAP_SERVERS = _get_secret("kafka_bootstrap_servers", "KAFKA_BOOTSTRAP_SERVERS", default="localhost:9092")
-KAFKA_TOPIC = "nexus_transactions"
 
 # S3 Path Calculation (Base Path)
 encoded_secret = urllib.parse.quote(AWS_SECRET_KEY, safe='')
 BASE_S3_PATH = f"s3a://{AWS_ACCESS_KEY}:{encoded_secret}@{AWS_BUCKET_NAME}"
 
 # Layer Paths
+LANDING_PATH = f"{BASE_S3_PATH}/landing/transactions"
 BRONZE_PATH = f"{BASE_S3_PATH}/bronze/transactions"
 SILVER_PATH = f"{BASE_S3_PATH}/silver/transactions"
 QUARANTINE_PATH = f"{BASE_S3_PATH}/quarantine/transactions" 
@@ -41,7 +39,7 @@ GOLD_CUSTOMER_PATH = f"{BASE_S3_PATH}/gold/customer_spending_summary"
 GOLD_CURRENCY_PATH = f"{BASE_S3_PATH}/gold/currency_stats"
 
 # Checkpoint Paths
-CHECKPOINT_BRONZE = f"{BASE_S3_PATH}/checkpoints/bronze_v1"
+CHECKPOINT_BRONZE = f"{BASE_S3_PATH}/checkpoints/bronze_v2"
 CHECKPOINT_SILVER = f"{BASE_S3_PATH}/checkpoints/silver_v2"
 CHECKPOINT_QUARANTINE = f"{BASE_S3_PATH}/checkpoints/quarantine_v1"
 CHECKPOINT_GOLD = f"{BASE_S3_PATH}/checkpoints/gold_v1"

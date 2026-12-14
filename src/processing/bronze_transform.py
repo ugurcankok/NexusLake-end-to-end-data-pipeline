@@ -19,8 +19,7 @@ sys.path.append(SRC_DIR)
 try:
     from utils.helpers import (
         safe,
-        KAFKA_BOOTSTRAP_SERVERS, 
-        KAFKA_TOPIC, 
+        LANDING_PATH,
         BRONZE_PATH, 
         CHECKPOINT_BRONZE
     )
@@ -35,21 +34,18 @@ def run_bronze_streaming():
         .appName("Nexus-Bronze-Ingest") \
         .getOrCreate()
 
-    logger.info(f"Data retrieval from Kafka is starting. Server: {KAFKA_BOOTSTRAP_SERVERS}, Topic: {KAFKA_TOPIC}")
+    # Kafka columns, as written by the Airflow landing task (src/ingestion/landing.py).
+    landing_schema = "key binary, value binary, topic string, partition int, offset long, timestamp timestamp, timestampType int"
+    columns = ["key", "value", "topic", "partition", "offset", "timestamp", "timestampType"]
 
-    kafka_options = {
-        "kafka.bootstrap.servers": KAFKA_BOOTSTRAP_SERVERS,
-        "subscribe": KAFKA_TOPIC,
-        "startingOffsets": "earliest",
-        "kafka.security.protocol": "PLAINTEXT",
-        "kafka.group.id": "nexus_bronze_ingest_group"
-    }
+    logger.info(f"Reading new landing files: {safe(LANDING_PATH)}")
 
     try:
+        # File stream source: the checkpoint remembers which Parquet files were already processed.
         raw_df = spark.readStream \
-            .format("kafka") \
-            .options(**kafka_options) \
-            .load()
+            .schema(landing_schema) \
+            .parquet(LANDING_PATH) \
+            .select(*columns)
 
         logger.info(f"The write operation is starting (Delta Format). Target: {safe(BRONZE_PATH)}")
 

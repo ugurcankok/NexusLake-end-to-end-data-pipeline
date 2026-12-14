@@ -1,8 +1,14 @@
 import os
+import sys
 from datetime import datetime, timedelta
 
 from airflow import DAG
+from airflow.operators.python import PythonOperator
 from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
+
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+
+from src.ingestion.landing import run_landing
 
 
 DATABRICKS_REPO_PATH = os.getenv("NEXUS_DATABRICKS_REPO_PATH", "/Workspace/Repos/CHANGE_ME/NexusLake")
@@ -50,7 +56,10 @@ with DAG(
     tags=['nexuslake', 'databricks', 'gold', 'silver']
 ) as dag:
 
-    # 1. Kafka -> Bronze
+    # 0. Kafka -> S3 landing (runs in Airflow; Databricks cannot reach the local broker)
+    landing_task = PythonOperator(task_id='land_kafka_to_s3', python_callable=run_landing)
+
+    # 1. Landing -> Bronze
     bronze_task = databricks_task('run_bronze_ingest', 'bronze_transform.py')
 
     # 2. Bronze -> Silver (Avro parse & cast)
@@ -59,4 +68,4 @@ with DAG(
     # 3. Silver -> Gold (Analytics)
     gold_task = databricks_task('run_gold_transform', 'gold_transform.py')
 
-    bronze_task >> silver_task >> gold_task
+    landing_task >> bronze_task >> silver_task >> gold_task
