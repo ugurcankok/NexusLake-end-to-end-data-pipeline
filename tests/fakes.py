@@ -48,3 +48,32 @@ class FakeProducer:
     def flush(self, timeout=None):
         self._deliver_all()
         return self.leave_in_queue
+
+
+class FakeMessage:
+    """confluent_kafka.Message benzeri."""
+
+    def __init__(self, offset, value=b"v", partition=0, ts_ms=1_765_000_000_000, error=None):
+        self._offset, self._value, self._partition, self._ts, self._error = offset, value, partition, ts_ms, error
+
+    def key(self): return None
+    def value(self): return self._value
+    def topic(self): return "nexus_transactions"
+    def partition(self): return self._partition
+    def offset(self): return self._offset
+    def timestamp(self): return (1, self._ts)
+    def error(self): return self._error
+
+
+class FakeConsumer:
+    """poll() mesajları sırayla verir, bitince None; commit çağrılarını olay listesine yazar."""
+
+    def __init__(self, messages, events):
+        self._messages = list(messages)
+        self.events = events
+
+    def poll(self, timeout):
+        return self._messages.pop(0) if self._messages else None
+
+    def commit(self, asynchronous=True):
+        self.events.append("commit")
