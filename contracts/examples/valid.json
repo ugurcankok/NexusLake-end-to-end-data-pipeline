@@ -1,0 +1,5 @@
+[
+  {"transaction_id": "3f1c2b9e-1a2b-4c3d-9e8f-000000000001", "customer_id": 1042, "amount": 249.90, "currency": "TRY", "timestamp": 1765000000000},
+  {"transaction_id": "3f1c2b9e-1a2b-4c3d-9e8f-000000000002", "customer_id": 7, "amount": 0.01, "currency": "USD", "timestamp": 1765000000000},
+  {"transaction_id": "3f1c2b9e-1a2b-4c3d-9e8f-000000000003", "customer_id": 999, "amount": 1000000.0, "currency": "EUR", "timestamp": 1577836800000}
+]

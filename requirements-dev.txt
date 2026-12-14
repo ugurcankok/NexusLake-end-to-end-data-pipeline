@@ -1,3 +1,5 @@
-# For Tests: pip3 install -r requirements-dev.txt && pytest
+# For tests: pip3 install -r requirements-dev.txt && pytest  (Spark tests also need Java 17)
 pytest>=8
-
+fastavro==1.9.7
+pyspark==3.5.3
+delta-spark==3.2.1

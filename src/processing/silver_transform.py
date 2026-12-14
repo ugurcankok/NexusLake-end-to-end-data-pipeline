@@ -29,6 +29,7 @@ try:
         CHECKPOINT_QUARANTINE
     )
     from quality.spark_checks import valid_condition
+    from processing.silver_dedup import merge_into_silver
 except ImportError as e:
     logger.error(f"Helpers import error: {e}")
     raise
@@ -75,12 +76,13 @@ def run_silver_transformation():
             .withColumn("quarantined_at", current_timestamp())
 
         logger.info(f"Writing to the Silver layer begins (Delta). Target: {safe(SILVER_PATH)}")
+        # foreachBatch + MERGE instead of a plain append: a replayed or duplicated transaction_id
+        # is not written twice (see processing/silver_dedup.py).
         silver_query = silver_df.writeStream \
-            .format("delta") \
-            .outputMode("append") \
+            .foreachBatch(lambda batch_df, _batch_id: merge_into_silver(batch_df, SILVER_PATH)) \
             .option("checkpointLocation", CHECKPOINT_SILVER) \
             .trigger(availableNow=True) \
-            .start(SILVER_PATH)
+            .start()
 
         quarantine_query = quarantine_df.writeStream \
             .format("delta") \

@@ -1,0 +1,10 @@
+[
+  {"_why": "missing field (schema)", "transaction_id": "x-1", "customer_id": 1, "amount": 10.0, "currency": "USD"},
+  {"_why": "wrong type: customer_id is a string (schema)", "transaction_id": "x-2", "customer_id": "1", "amount": 10.0, "currency": "USD", "timestamp": 1765000000000},
+  {"_why": "empty transaction_id (rule)", "transaction_id": "  ", "customer_id": 1, "amount": 10.0, "currency": "USD", "timestamp": 1765000000000},
+  {"_why": "non-positive customer_id (rule)", "transaction_id": "x-4", "customer_id": 0, "amount": 10.0, "currency": "USD", "timestamp": 1765000000000},
+  {"_why": "amount below range (rule)", "transaction_id": "x-5", "customer_id": 1, "amount": -5.0, "currency": "USD", "timestamp": 1765000000000},
+  {"_why": "amount above range (rule)", "transaction_id": "x-6", "customer_id": 1, "amount": 1000000.01, "currency": "USD", "timestamp": 1765000000000},
+  {"_why": "unsupported currency (rule)", "transaction_id": "x-7", "customer_id": 1, "amount": 10.0, "currency": "GBP", "timestamp": 1765000000000},
+  {"_why": "timestamp before 2020 (rule)", "transaction_id": "x-8", "customer_id": 1, "amount": 10.0, "currency": "USD", "timestamp": 1000}
+]
