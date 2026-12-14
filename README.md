@@ -1,5 +1,7 @@
 # NexusLake: Medallion Data Lake with Kafka, Airflow, Databricks and Athena
 
+[![CI](https://github.com/ugurcankok/end-to-end-data-pipeline-nexus/actions/workflows/ci.yml/badge.svg)](https://github.com/ugurcankok/end-to-end-data-pipeline-nexus/actions/workflows/ci.yml)
+
 ![Architecture](architecture_diagram.jpg)
 
 ## Overview
@@ -20,7 +22,8 @@ An **ngrok TCP tunnel** exposes the local Kafka broker to Databricks.
 2. **Transformation (Airflow DAG `nexuslake_transformation_v1`, daily at 17:00):** three tasks run in order.
    Airflow submits each one to Databricks with the Jobs API (`DatabricksSubmitRunOperator`).
    * **Bronze:** reads new messages from Kafka (through ngrok) and appends the raw records to a Delta table (`availableNow` trigger).
-   * **Silver:** reads Bronze, parses the Avro payload and casts types, writes a Delta table.
+   * **Silver:** reads Bronze, parses the Avro payload and casts types, then writes a Delta table with an
+     insert-only `MERGE` on `transaction_id`, so a replayed or duplicated record is stored once.
    * **Gold:** aggregates Silver into `customer_spending_summary` and `currency_stats` (overwrite, Athena-compatible Delta settings).
 3. **BI:** a Glue Crawler (Delta Lake data source, native tables) registers the Gold tables in the Glue Data Catalog and Athena queries them with SQL.
 
@@ -40,6 +43,8 @@ src/ingestion/           Mock data generator and Kafka producer
 src/processing/          Bronze, Silver, Gold PySpark jobs (run on Databricks)
 src/schemas/             Avro schema
 src/utils/helpers.py     Paths and secrets (Databricks secrets or environment variables)
+contracts/               Data contract: Avro schema, field meanings and example records
+docs/decisions/          Architecture decision records (ADR)
 infrastructure/          Dockerfile, docker-compose.yml, .env.example
 ```
 
@@ -112,8 +117,10 @@ Quality rules live in `src/quality/rules.py` (pure Python) and are enforced at t
 
 | Where | Check | On failure |
 |-------|-------|------------|
+| Contract | `contracts/transaction.v1.*`: schema + rules + valid/invalid examples | CI fails |
 | Producer | `validate_record`: non-empty id, positive customer id, amount range, supported currency, sane timestamp | record is skipped and logged |
 | Silver | same rules as a Spark condition (`src/quality/spark_checks.py`) | row goes to `quarantine/transactions` on S3 instead of Silver |
+| Silver | insert-only `MERGE` on `transaction_id` (`src/processing/silver_dedup.py`) | duplicate is not written |
 | Gold | reconciliation: row counts and total amounts of both Gold tables must equal Silver | job fails **before** writing, Athena never sees bad data |
 
 Run the unit tests locally:
@@ -123,10 +130,26 @@ pip3 install -r requirements-dev.txt
 pytest
 ```
 
-Tests for the Spark condition and the DAG structure run automatically when `pyspark` (and Java) or
-`apache-airflow` are installed, otherwise they are skipped.
+Spark and Delta tests need Java 17; the DAG tests need `apache-airflow` and are skipped without it.
+GitHub Actions runs the same suite on every push to `main` and every pull request (`.github/workflows/ci.yml`).
+
+## Baseline metrics (NL-0)
+
+Measured on the running pipeline before the next roadmap phases, to compare later changes against.
+
+| Metric | Value | How it was measured |
+|--------|-------|---------------------|
+| Records processed per day | _to be measured_ | `SELECT count(*)` on Silver for one day |
+| Bronze → Gold end-to-end time | _to be measured_ | sum of the three task durations in the Airflow run |
+| Quarantine rate | _to be measured_ | quarantine rows / (Silver + quarantine rows) |
+| Duplicates removed by Silver | _to be measured_ | distinct `transaction_id` in Bronze vs. Silver rows |
+| Typical Athena query | _to be measured_ | run time and data scanned of `SELECT * FROM nexuslake.customer_spending_summary` |
+
+## Decisions
+
+Architecture decision records are in [`docs/decisions/`](docs/decisions/).
 
 ## Known limitations / roadmap
 * Single Kafka broker, no authentication; ngrok address changes on every restart.
-* Deduplication happens at the producer and only within the Redis TTL window. Silver does not deduplicate yet, so end-to-end    delivery is at-least-once, not exactly-once.
-* Infrastructure is created by hand (no Terraform), no CI.
+* Duplicates written to Silver before the `MERGE` change (checkpoint `silver_v1`) are not removed automatically.
+* Infrastructure is created by hand (no Terraform yet).

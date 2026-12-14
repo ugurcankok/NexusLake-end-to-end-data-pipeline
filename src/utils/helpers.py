@@ -42,7 +42,7 @@ GOLD_CURRENCY_PATH = f"{BASE_S3_PATH}/gold/currency_stats"
 
 # Checkpoint Paths
 CHECKPOINT_BRONZE = f"{BASE_S3_PATH}/checkpoints/bronze_v1"
-CHECKPOINT_SILVER = f"{BASE_S3_PATH}/checkpoints/silver_v1"
+CHECKPOINT_SILVER = f"{BASE_S3_PATH}/checkpoints/silver_v2"
 CHECKPOINT_QUARANTINE = f"{BASE_S3_PATH}/checkpoints/quarantine_v1"
 CHECKPOINT_GOLD = f"{BASE_S3_PATH}/checkpoints/gold_v1"
 
