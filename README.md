@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ugurcankok/NexusLake-end-to-end-data-pipeline/actions/workflows/ci.yml)
 
-![Architecture](architecture_diagram.svg)
+![Architecture](architecture_diagram.jpeg)
 
 ## Overview
 
