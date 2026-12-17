@@ -20,3 +20,5 @@ __MACOSX/
 
 .databricks/
 .bundle/
+# Architecture decision records stay local
+docs/decisions/

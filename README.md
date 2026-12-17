@@ -48,7 +48,6 @@ src/processing/          Bronze, Silver, Gold PySpark jobs (run on Databricks)
 src/schemas/             Avro schema
 src/utils/helpers.py     Paths and secrets (Databricks secrets or environment variables)
 contracts/               Data contract: Avro schema, field meanings and example records
-docs/decisions/          Architecture decision records (ADR)
 infrastructure/          Dockerfile, docker-compose.yml, .env.example
 ```
 
@@ -151,10 +150,6 @@ are mostly fixed overhead (serverless start-up, job submission), not processing 
 | Duplicates removed by Silver | 8 of 23 (35 %) | Bronze rows − Silver rows; the 8 were replayed on purpose to test `MERGE` (Delta history: 15 source rows, 7 inserted) |
 | Records per day | not measured yet | needs the ingestion DAG running for a full day (288 runs × up to 10 records) |
 | Typical Athena query | not measured yet | Glue crawler not set up on the new workspace yet |
-
-## Decisions
-
-Architecture decision records are in [`docs/decisions/`](docs/decisions/).
 
 ## Known limitations / roadmap
 * Single Kafka broker, no authentication.

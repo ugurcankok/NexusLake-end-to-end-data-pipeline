@@ -2,7 +2,7 @@
 
 Databricks Free Edition serverless cannot reach the local Kafka broker (outbound access is limited to an
 allow-list, ngrok is not on it). Instead of Databricks pulling from Kafka, this Airflow task pushes the raw
-messages to S3 as Parquet files; Bronze reads them from there (see docs/decisions/0003-s3-landing-zone.md).
+messages to S3 as Parquet files; Bronze reads them from there.
 
 Delivery: offsets are committed only after the file is uploaded. A crash between upload and commit
 re-lands the same messages (at-least-once); Silver removes the duplicates with MERGE.
